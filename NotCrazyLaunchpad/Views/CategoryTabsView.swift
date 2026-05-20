@@ -4,6 +4,7 @@ import SwiftUI
 /// Каждый таб (кроме "Все") принимает drop bundleID — добавляет приложение в категорию.
 struct CategoryTabsView: View {
     @EnvironmentObject private var config: ConfigStore
+    @ObservedObject private var loc = LocalizationManager.shared
 
     @Binding var selected: String
     var onAddCategory: () -> Void
@@ -13,7 +14,7 @@ struct CategoryTabsView: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                tab(name: DefaultCategories.allName, categoryID: nil)
+                tab(name: loc.t("tab.all"), categoryID: nil)
 
                 ForEach(config.config.categories.sorted(by: { $0.order < $1.order })) { category in
                     tab(name: category.name, categoryID: category.id)
@@ -31,7 +32,7 @@ struct CategoryTabsView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("Добавить категорию")
+                .help(loc.t("category.addHelp"))
             }
             .padding(.horizontal, 24)
         }
@@ -99,6 +100,7 @@ private struct TabButton: View {
     var onDelete: () -> Void
     var onRename: (String) -> Void
 
+    @ObservedObject private var loc = LocalizationManager.shared
     @State private var isTargeted = false
     @State private var isRenaming = false
     @State private var isHovering = false
@@ -108,7 +110,7 @@ private struct TabButton: View {
         ZStack(alignment: .topTrailing) {
             Group {
                 if isRenaming {
-                    TextField("Имя", text: $draftName)
+                    TextField(loc.t("category.namePlaceholder"), text: $draftName)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 120)
                         .onSubmit(commitRename)
@@ -144,7 +146,7 @@ private struct TabButton: View {
                 .buttonStyle(.plain)
                 .padding(.top, 1)
                 .padding(.trailing, 3)
-                .help("Удалить категорию")
+                .help(loc.t("category.deleteHelp"))
                 .transition(.opacity.combined(with: .scale(scale: 0.7)))
             }
         }
@@ -165,8 +167,8 @@ private struct TabButton: View {
         } isTargeted: { isTargeted = $0 }
         .contextMenu {
             if categoryID != nil {
-                Button("Переименовать") { startRename() }
-                Button("Удалить", role: .destructive, action: onDelete)
+                Button(loc.t("category.rename")) { startRename() }
+                Button(loc.t("category.delete"), role: .destructive, action: onDelete)
             }
         }
     }

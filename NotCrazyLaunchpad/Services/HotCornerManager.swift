@@ -4,13 +4,13 @@ import AppKit
 enum ScreenCorner: String, CaseIterable {
     case none, topLeft, topRight, bottomLeft, bottomRight
 
-    var title: String {
+    var localizationKey: String {
         switch self {
-        case .none:        return "Выкл."
-        case .topLeft:     return "Левый верхний"
-        case .topRight:    return "Правый верхний"
-        case .bottomLeft:  return "Левый нижний"
-        case .bottomRight: return "Правый нижний"
+        case .none:        return "corner.none"
+        case .topLeft:     return "corner.topLeft"
+        case .topRight:    return "corner.topRight"
+        case .bottomLeft:  return "corner.bottomLeft"
+        case .bottomRight: return "corner.bottomRight"
         }
     }
 }

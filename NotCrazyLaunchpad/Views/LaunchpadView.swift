@@ -5,6 +5,7 @@ import SwiftUI
 struct LaunchpadView: View {
     @StateObject private var scanner = AppScanner()
     @StateObject private var config = ConfigStore()
+    @ObservedObject private var loc = LocalizationManager.shared
 
     @State private var searchText = ""
     @State private var selectedCategoryKey: String = DefaultCategories.allName
@@ -133,16 +134,16 @@ struct LaunchpadView: View {
                     .onTapGesture { categoryToDelete = nil }
 
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Удалить категорию «\(pending.name)»?")
+                    Text(loc.t("category.deleteTitle", pending.name))
                         .font(.system(size: 15, weight: .semibold))
-                    Text("Приложения останутся на месте — удалится только категория.")
+                    Text(loc.t("category.deleteBody"))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                     HStack {
                         Spacer()
-                        Button("Отмена", role: .cancel) { categoryToDelete = nil }
+                        Button(loc.t("common.cancel"), role: .cancel) { categoryToDelete = nil }
                             .keyboardShortcut(.cancelAction)
-                        Button("Удалить", role: .destructive) {
+                        Button(loc.t("common.delete"), role: .destructive) {
                             config.deleteCategory(id: pending.id)
                             if selectedCategoryKey == pending.id {
                                 selectedCategoryKey = DefaultCategories.allName
@@ -185,14 +186,31 @@ struct LaunchpadView: View {
     private var moreMenu: some View {
         Menu {
             if selectedCategoryKey == DefaultCategories.hiddenName {
-                Button("Вернуться ко всем приложениям") {
+                Button(loc.t("menu.backToAll")) {
                     selectedCategoryKey = DefaultCategories.allName
                 }
             } else {
-                Button("Показать скрытые приложения") {
+                Button(loc.t("menu.showHidden")) {
                     selectedCategoryKey = DefaultCategories.hiddenName
                 }
                 .disabled(config.config.hidden.isEmpty)
+            }
+
+            Divider()
+
+            Menu(loc.t("menu.language")) {
+                ForEach(AppLanguage.allCases, id: \.self) { lang in
+                    Button {
+                        loc.language = lang
+                    } label: {
+                        let title = lang == .system ? loc.t("lang.system") : lang.nativeTitle
+                        if loc.language == lang {
+                            Label(title, systemImage: "checkmark")
+                        } else {
+                            Text(title)
+                        }
+                    }
+                }
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -207,7 +225,7 @@ struct LaunchpadView: View {
         .frame(width: 28, height: 28)
         .background(Circle().fill(Color.white.opacity(0.10)))
         .overlay(Circle().strokeBorder(Color.white.opacity(0.55), lineWidth: 1.5))
-        .help("Ещё")
+        .help(loc.t("menu.more"))
     }
 
     // MARK: - Derived state
@@ -368,11 +386,11 @@ struct LaunchpadView: View {
     private func appContextActions(for app: AppItem) -> some View {
         if selectedCategoryKey != DefaultCategories.allName,
            let categoryID = config.config.categories.first(where: { $0.id == selectedCategoryKey })?.id {
-            Button("Убрать из категории") {
+            Button(loc.t("icon.removeFromCategory")) {
                 config.removeApp(app.id, fromCategory: categoryID)
             }
         }
-        Button("Показать в Finder") {
+        Button(loc.t("icon.showInFinder")) {
             NSWorkspace.shared.activateFileViewerSelecting([app.url])
             WindowManager.shared.hide()
         }
@@ -402,9 +420,9 @@ struct LaunchpadView: View {
     /// Подсказка для крестика — зависит от контекста.
     private var closeHint: String {
         switch selectedCategoryKey {
-        case DefaultCategories.allName:    return "Скрыть"
-        case DefaultCategories.hiddenName: return "Вернуть в «Все»"
-        default:                           return "Убрать из категории"
+        case DefaultCategories.allName:    return loc.t("icon.hide")
+        case DefaultCategories.hiddenName: return loc.t("icon.unhide")
+        default:                           return loc.t("icon.removeFromCategory")
         }
     }
 

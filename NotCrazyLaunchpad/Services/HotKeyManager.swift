@@ -76,6 +76,12 @@ final class HotKeyManager {
         }
     }
 
+    /// Перерегистрирует хоткей с новыми клавишами, сохраняя текущий callback.
+    func updateShortcut(keyCode: UInt32, modifiers: UInt32) {
+        guard let cb = callback else { return }
+        register(keyCode: keyCode, modifiers: modifiers, callback: cb)
+    }
+
     func unregister() {
         if let ref = hotKeyRef {
             UnregisterEventHotKey(ref)
@@ -86,5 +92,35 @@ final class HotKeyManager {
             eventHandler = nil
         }
         callback = nil
+    }
+}
+
+/// Пресет глобального хоткея. Хранится выбранный id в UserDefaults.
+struct HotKeyShortcut: Equatable {
+    let id: String
+    let keyCode: UInt32
+    let modifiers: UInt32
+    let title: String
+
+    static let presets: [HotKeyShortcut] = [
+        .init(id: "cmd-space",       keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey),               title: "⌘ Space"),
+        .init(id: "cmd-shift-space", keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey),    title: "⇧⌘ Space"),
+        .init(id: "opt-space",       keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey),            title: "⌥ Space"),
+        .init(id: "ctrl-space",      keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey),           title: "⌃ Space"),
+        .init(id: "cmd-opt-space",   keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | optionKey),   title: "⌥⌘ Space"),
+    ]
+
+    static let fallback = presets[0]
+
+    private static let defaultsKey = "hotKeyShortcut"
+
+    /// Текущий выбранный хоткей (из UserDefaults, иначе ⌘Space).
+    static var current: HotKeyShortcut {
+        let id = UserDefaults.standard.string(forKey: defaultsKey)
+        return presets.first(where: { $0.id == id }) ?? fallback
+    }
+
+    static func save(_ shortcut: HotKeyShortcut) {
+        UserDefaults.standard.set(shortcut.id, forKey: defaultsKey)
     }
 }

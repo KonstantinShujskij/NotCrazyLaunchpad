@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -17,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var loginItem: NSMenuItem?
     private var cornerItems: [NSMenuItem] = []
+    private var hotKeyItems: [NSMenuItem] = []
+    private var languageCancellable: AnyCancellable?
+
+    private func t(_ key: String) -> String { LocalizationManager.shared.t(key) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Дополнительная страховка: LSUIElement в Info.plist уже делает это,
@@ -26,7 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupStatusItem()
         WindowManager.shared.setupIfNeeded()
 
-        HotKeyManager.shared.register {
+        let sc = HotKeyShortcut.current
+        HotKeyManager.shared.register(keyCode: sc.keyCode, modifiers: sc.modifiers) {
             WindowManager.shared.toggle()
         }
 
@@ -35,6 +41,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             WindowManager.shared.show()
         }
         HotCornerManager.shared.start()
+
+        // Перестраиваем меню при смене языка.
+        languageCancellable = LocalizationManager.shared.$language
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.statusItem?.menu = self?.buildMenu()
+            }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -52,29 +65,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             )
             button.image?.isTemplate = true
         }
+        item.menu = buildMenu()
+        self.statusItem = item
+    }
 
+    private func buildMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
 
-        let open = NSMenuItem(title: "Открыть", action: #selector(openLaunchpad), keyEquivalent: "")
+        let open = NSMenuItem(title: t("menu.open"), action: #selector(openLaunchpad), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
 
         menu.addItem(.separator())
 
         // Автозапуск при входе.
-        let login = NSMenuItem(title: "Запускать при входе", action: #selector(toggleLoginItem(_:)), keyEquivalent: "")
+        let login = NSMenuItem(title: t("menu.launchAtLogin"), action: #selector(toggleLoginItem(_:)), keyEquivalent: "")
         login.target = self
         login.state = LoginItemManager.isEnabled ? .on : .off
         menu.addItem(login)
         self.loginItem = login
 
         // Активный угол (подменю).
-        let cornerParent = NSMenuItem(title: "Активный угол", action: nil, keyEquivalent: "")
+        let cornerParent = NSMenuItem(title: t("menu.activeCorner"), action: nil, keyEquivalent: "")
         let cornerMenu = NSMenu()
         cornerItems = []
         for corner in ScreenCorner.allCases {
-            let mi = NSMenuItem(title: corner.title, action: #selector(selectHotCorner(_:)), keyEquivalent: "")
+            let mi = NSMenuItem(title: t(corner.localizationKey), action: #selector(selectHotCorner(_:)), keyEquivalent: "")
             mi.target = self
             mi.representedObject = corner.rawValue
             mi.state = (HotCornerManager.shared.corner == corner) ? .on : .off
@@ -84,17 +101,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cornerParent.submenu = cornerMenu
         menu.addItem(cornerParent)
 
+        // Хоткей (подменю).
+        let hotKeyParent = NSMenuItem(title: t("menu.hotkey"), action: nil, keyEquivalent: "")
+        let hotKeyMenu = NSMenu()
+        hotKeyItems = []
+        for preset in HotKeyShortcut.presets {
+            let mi = NSMenuItem(title: preset.title, action: #selector(selectHotKey(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = preset.id
+            mi.state = (HotKeyShortcut.current.id == preset.id) ? .on : .off
+            hotKeyMenu.addItem(mi)
+            hotKeyItems.append(mi)
+        }
+        hotKeyParent.submenu = hotKeyMenu
+        menu.addItem(hotKeyParent)
+
         menu.addItem(.separator())
 
         let quit = NSMenuItem(
-            title: "Выйти",
+            title: t("menu.quit"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
         menu.addItem(quit)
 
-        item.menu = menu
-        self.statusItem = item
+        return menu
     }
 
     // MARK: - NSMenuDelegate
@@ -103,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Обновляем галочки на случай внешних изменений.
         loginItem?.state = LoginItemManager.isEnabled ? .on : .off
         refreshCornerChecks()
+        refreshHotKeyChecks()
     }
 
     // MARK: - Actions
@@ -128,6 +160,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for mi in cornerItems {
             let raw = mi.representedObject as? String
             mi.state = (raw == HotCornerManager.shared.corner.rawValue) ? .on : .off
+        }
+    }
+
+    @objc private func selectHotKey(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let preset = HotKeyShortcut.presets.first(where: { $0.id == id }) else { return }
+        HotKeyShortcut.save(preset)
+        HotKeyManager.shared.updateShortcut(keyCode: preset.keyCode, modifiers: preset.modifiers)
+        refreshHotKeyChecks()
+    }
+
+    private func refreshHotKeyChecks() {
+        for mi in hotKeyItems {
+            let id = mi.representedObject as? String
+            mi.state = (id == HotKeyShortcut.current.id) ? .on : .off
         }
     }
 }

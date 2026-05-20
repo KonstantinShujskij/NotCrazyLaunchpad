@@ -18,6 +18,7 @@ struct FolderDetailView: View {
     /// Приложение из папки брошено на категорию → добавить в категорию.
     var onAddToCategory: (_ appID: String, _ categoryID: String) -> Void = { _, _ in }
 
+    @ObservedObject private var loc = LocalizationManager.shared
     @State private var isEditingName = false
     @State private var draftName: String = ""
 
@@ -69,13 +70,13 @@ struct FolderDetailView: View {
                                 // папки нельзя создавать вложенные папки.
                                 contextActions: {
                                     AnyView(
-                                        Button("Убрать из папки") {
+                                        Button(loc.t("folder.removeFromFolder")) {
                                             onRemoveApp(app.id)
                                         }
                                     )
                                 },
                                 onClose: { onRemoveApp(app.id) },
-                                closeHint: "Убрать из папки"
+                                closeHint: loc.t("folder.removeFromFolder")
                             )
                         }
                     }
@@ -116,11 +117,11 @@ struct FolderDetailView: View {
     private var header: some View {
         HStack {
             if isEditingName {
-                TextField("Имя папки", text: $draftName)
+                TextField(loc.t("folder.namePlaceholder"), text: $draftName)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 240)
                     .onSubmit(commitRename)
-                Button("OK", action: commitRename)
+                Button(loc.t("common.ok"), action: commitRename)
                     .keyboardShortcut(.defaultAction)
             } else {
                 Text(folder.name)

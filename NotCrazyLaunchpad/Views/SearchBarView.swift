@@ -6,6 +6,7 @@ struct SearchBarView: View {
     @Binding var text: String
     var onSubmit: () -> Void
 
+    @ObservedObject private var loc = LocalizationManager.shared
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -14,7 +15,7 @@ struct SearchBarView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            TextField("Приложения", text: $text)
+            TextField(loc.t("search.placeholder"), text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 14))
                 .focused($isFocused)
