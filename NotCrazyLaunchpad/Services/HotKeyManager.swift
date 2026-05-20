@@ -2,7 +2,9 @@ import AppKit
 import Carbon.HIToolbox
 
 /// Регистрирует глобальный системный хоткей через Carbon API.
-/// Singleton. Дефолтная комбинация — ⌘ + Shift + Space.
+/// Singleton. Дефолтная комбинация — ⌘ + Space.
+/// ВНИМАНИЕ: ⌘+Space по умолчанию занят Spotlight — его нужно освободить в
+/// Системных настройках, иначе RegisterEventHotKey вернёт ошибку.
 final class HotKeyManager {
     static let shared = HotKeyManager()
 
@@ -18,11 +20,11 @@ final class HotKeyManager {
     /// Регистрирует хоткей. Если уже зарегистрирован — заменяет.
     /// - Parameters:
     ///   - keyCode: Carbon key code. По умолчанию 49 (Space).
-    ///   - modifiers: Carbon-флаги модификаторов. По умолчанию ⌘+Shift.
+    ///   - modifiers: Carbon-флаги модификаторов. По умолчанию ⌘.
     ///   - callback: вызывается на главном потоке при срабатывании.
     func register(
         keyCode: UInt32 = UInt32(kVK_Space),
-        modifiers: UInt32 = UInt32(cmdKey | shiftKey),
+        modifiers: UInt32 = UInt32(cmdKey),
         callback: @escaping () -> Void
     ) {
         unregister()

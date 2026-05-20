@@ -13,8 +13,10 @@ struct NotCrazyLaunchpadApp: App {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
+    private var loginItem: NSMenuItem?
+    private var cornerItems: [NSMenuItem] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Дополнительная страховка: LSUIElement в Info.plist уже делает это,
@@ -27,6 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyManager.shared.register {
             WindowManager.shared.toggle()
         }
+
+        // Активный угол → показать лаунчпад.
+        HotCornerManager.shared.onTrigger = {
+            WindowManager.shared.show()
+        }
+        HotCornerManager.shared.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -46,19 +54,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let menu = NSMenu()
+        menu.delegate = self
 
-        let open = NSMenuItem(
-            title: "Open Launchpad",
-            action: #selector(openLaunchpad),
-            keyEquivalent: ""
-        )
+        let open = NSMenuItem(title: "Открыть", action: #selector(openLaunchpad), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
 
         menu.addItem(.separator())
 
+        // Автозапуск при входе.
+        let login = NSMenuItem(title: "Запускать при входе", action: #selector(toggleLoginItem(_:)), keyEquivalent: "")
+        login.target = self
+        login.state = LoginItemManager.isEnabled ? .on : .off
+        menu.addItem(login)
+        self.loginItem = login
+
+        // Активный угол (подменю).
+        let cornerParent = NSMenuItem(title: "Активный угол", action: nil, keyEquivalent: "")
+        let cornerMenu = NSMenu()
+        cornerItems = []
+        for corner in ScreenCorner.allCases {
+            let mi = NSMenuItem(title: corner.title, action: #selector(selectHotCorner(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = corner.rawValue
+            mi.state = (HotCornerManager.shared.corner == corner) ? .on : .off
+            cornerMenu.addItem(mi)
+            cornerItems.append(mi)
+        }
+        cornerParent.submenu = cornerMenu
+        menu.addItem(cornerParent)
+
+        menu.addItem(.separator())
+
         let quit = NSMenuItem(
-            title: "Quit NotCrazyLaunchpad",
+            title: "Выйти",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -68,7 +97,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.statusItem = item
     }
 
+    // MARK: - NSMenuDelegate
+
+    func menuWillOpen(_ menu: NSMenu) {
+        // Обновляем галочки на случай внешних изменений.
+        loginItem?.state = LoginItemManager.isEnabled ? .on : .off
+        refreshCornerChecks()
+    }
+
+    // MARK: - Actions
+
     @objc private func openLaunchpad() {
         WindowManager.shared.show()
+    }
+
+    @objc private func toggleLoginItem(_ sender: NSMenuItem) {
+        let newValue = !LoginItemManager.isEnabled
+        LoginItemManager.setEnabled(newValue)
+        sender.state = LoginItemManager.isEnabled ? .on : .off
+    }
+
+    @objc private func selectHotCorner(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let corner = ScreenCorner(rawValue: raw) else { return }
+        HotCornerManager.shared.corner = corner
+        refreshCornerChecks()
+    }
+
+    private func refreshCornerChecks() {
+        for mi in cornerItems {
+            let raw = mi.representedObject as? String
+            mi.state = (raw == HotCornerManager.shared.corner.rawValue) ? .on : .off
+        }
     }
 }
