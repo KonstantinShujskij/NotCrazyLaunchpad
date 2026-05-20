@@ -195,23 +195,6 @@ struct LaunchpadView: View {
                 }
                 .disabled(config.config.hidden.isEmpty)
             }
-
-            Divider()
-
-            Menu(loc.t("menu.language")) {
-                ForEach(AppLanguage.allCases, id: \.self) { lang in
-                    Button {
-                        loc.language = lang
-                    } label: {
-                        let title = lang == .system ? loc.t("lang.system") : lang.nativeTitle
-                        if loc.language == lang {
-                            Label(title, systemImage: "checkmark")
-                        } else {
-                            Text(title)
-                        }
-                    }
-                }
-            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))

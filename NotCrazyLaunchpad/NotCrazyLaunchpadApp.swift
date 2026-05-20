@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var loginItem: NSMenuItem?
     private var cornerItems: [NSMenuItem] = []
     private var hotKeyItems: [NSMenuItem] = []
+    private var langItems: [NSMenuItem] = []
     private var languageCancellable: AnyCancellable?
 
     private func t(_ key: String) -> String { LocalizationManager.shared.t(key) }
@@ -86,6 +87,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(login)
         self.loginItem = login
 
+        // Язык (подменю).
+        let langParent = NSMenuItem(title: t("menu.language"), action: nil, keyEquivalent: "")
+        let langMenu = NSMenu()
+        langItems = []
+        for lang in AppLanguage.allCases {
+            let title = lang == .system ? t("lang.system") : lang.nativeTitle
+            let mi = NSMenuItem(title: title, action: #selector(selectLanguage(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = lang.rawValue
+            mi.state = (LocalizationManager.shared.language == lang) ? .on : .off
+            langMenu.addItem(mi)
+            langItems.append(mi)
+        }
+        langParent.submenu = langMenu
+        menu.addItem(langParent)
+
         // Активный угол (подменю).
         let cornerParent = NSMenuItem(title: t("menu.activeCorner"), action: nil, keyEquivalent: "")
         let cornerMenu = NSMenu()
@@ -135,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         loginItem?.state = LoginItemManager.isEnabled ? .on : .off
         refreshCornerChecks()
         refreshHotKeyChecks()
+        refreshLangChecks()
     }
 
     // MARK: - Actions
@@ -175,6 +193,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for mi in hotKeyItems {
             let id = mi.representedObject as? String
             mi.state = (id == HotKeyShortcut.current.id) ? .on : .off
+        }
+    }
+
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let lang = AppLanguage(rawValue: raw) else { return }
+        // Меню перестроится автоматически через languageCancellable.
+        LocalizationManager.shared.language = lang
+    }
+
+    private func refreshLangChecks() {
+        for mi in langItems {
+            let raw = mi.representedObject as? String
+            mi.state = (raw == LocalizationManager.shared.language.rawValue) ? .on : .off
         }
     }
 }
